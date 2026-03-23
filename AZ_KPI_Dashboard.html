@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AZ KPI ダッシュボード</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg:        #08090f;
+    --bg2:       #0e1018;
+    --bg3:       #13161f;
+    --card:      rgba(255,255,255,0.035);
+    --card-h:    rgba(255,255,255,0.06);
+    --gold:      #D4AF37;
+    --gold2:     #c49a20;
+    --gold-dim:  rgba(212,175,55,0.18);
+    --gold-glow: rgba(212,175,55,0.08);
+    --text:      #EAEAF0;
+    --text-dim:  #6B7080;
+    --text-mid:  #9AA0B0;
+    --green:     #3DC888;
+    --green-dim: rgba(61,200,136,0.15);
+    --red:       #E05858;
+    --red-dim:   rgba(224,88,88,0.15);
+    --border:    rgba(212,175,55,0.18);
+    --border2:   rgba(255,255,255,0.06);
+    --m1:        #D4AF37;
+    --m2:        #7EB8D4;
+    --m3:        #A07ED4;
+    --m4:        #5ECAB0;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Noto Sans JP', -apple-system, 'Hiragino Kaku Gothic ProN', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: linear-gradient(180deg, rgba(212,175,55,0.07) 0%, transparent 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 22px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .header-left { display:flex; align-items:center; gap:16px; }
+  .header-logo {
+    width: 36px; height: 36px;
+    border: 1px solid var(--gold);
+    border-radius: 50%;
+    display: flex; align-items:center; justify-content:center;
+    color: var(--gold);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+  .header-title {
+    font-size: 18px;
+    font-weight: 300;
+    letter-spacing: 0.35em;
+    color: var(--gold);
+  }
+  .header-sub {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: var(--text-dim);
+    margin-top: 3px;
+    text-transform: uppercase;
+  }
+  .header-date {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex;
+    padding: 0 40px;
+    border-bottom: 1px solid var(--border2);
+    background: var(--bg);
+    position: sticky;
+    top: 81px;
+    z-index: 99;
+  }
+  .tab {
+    padding: 14px 26px;
+    cursor: pointer;
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    border-bottom: 2px solid transparent;
+    transition: all 0.25s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    font-family: inherit;
+  }
+  .tab:hover { color: var(--text-mid); }
+  .tab.active {
+    color: var(--gold);
+    border-bottom-color: var(--gold);
+  }
+
+  /* ── TAB PANELS ── */
+  .tab-panel { display:none; padding: 32px 40px; }
+  .tab-panel.active { display:block; }
+
+  /* ── PERIOD NAV ── */
+  .period-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .period-btn {
+    width: 34px; height: 34px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--gold);
+    cursor: pointer;
+    border-radius: 6px;
+    font-size: 15px;
+    display: flex; align-items:center; justify-content:center;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .period-btn:hover:not(:disabled) {
+    border-color: var(--gold);
+    background: var(--gold-dim);
+  }
+  .period-btn:disabled { opacity: 0.25; cursor: default; }
+  .period-info { flex:1; }
+  .period-label {
+    font-size: 15px;
+    letter-spacing: 0.12em;
+    color: var(--text);
+    font-weight: 400;
+  }
+  .period-sub {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    margin-top: 3px;
+  }
+  .period-badge {
+    font-size: 10px;
+    padding: 3px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+  }
+  .period-badge.current {
+    border-color: rgba(212,175,55,0.4);
+    color: var(--gold);
+    background: var(--gold-dim);
+  }
+
+  /* ── CARDS GRID ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+  }
+
+  /* ── MEMBER CARD ── */
+  .member-card {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 14px;
+    padding: 26px 20px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, background 0.3s;
+  }
+  .member-card:hover {
+    background: var(--card-h);
+    border-color: rgba(212,175,55,0.25);
+  }
+  .member-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, var(--gold) 50%, transparent 100%);
+    opacity: 0.35;
+  }
+  .card-glow {
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--gold-glow) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .member-name {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    margin-bottom: 20px;
+  }
+
+  /* ── SVG RING ── */
+  .ring-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .ring-svg { overflow: visible; }
+
+  /* ── STATS ROW ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    text-align: center;
+  }
+  .stat-item + .stat-item {
+    border-left: 1px solid rgba(255,255,255,0.05);
+  }
+  .stat-label {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+  .stat-value {
+    font-size: 18px;
+    font-weight: 300;
+    line-height: 1;
+  }
+  .stat-unit {
+    font-size: 9px;
+    color: var(--text-dim);
+    margin-left: 2px;
+  }
+  .sv-gold   { color: var(--gold); }
+  .sv-green  { color: var(--green); }
+  .sv-red    { color: var(--red); }
+  .sv-dim    { color: var(--text-dim); }
+
+  /* ── STATUS BADGE on card ── */
+  .card-status {
+    text-align: center;
+    margin-top: 12px;
+  }
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    font-weight: 500;
+  }
+  .chip-achieved {
+    background: var(--green-dim);
+    border: 1px solid rgba(61,200,136,0.35);
+    color: var(--green);
+  }
+  .chip-behind {
+    background: var(--red-dim);
+    border: 1px solid rgba(224,88,88,0.35);
+    color: var(--red);
+  }
+  .chip-nodata {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border2);
+    color: var(--text-dim);
+  }
+
+  /* ── HISTORY TABLE ── */
+  .section-title {
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border2);
+  }
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 10px;
+    border: 1px solid var(--border2);
+  }
+  table.hist {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.hist thead {
+    background: var(--bg3);
+  }
+  table.hist th {
+    padding: 12px 16px;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--gold);
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  table.hist th.th-period {
+    text-align: left;
+    padding-left: 20px;
+    color: var(--text-dim);
+  }
+  table.hist td {
+    padding: 11px 16px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  table.hist td.td-period {
+    text-align: left;
+    padding-left: 20px;
+    color: var(--text-mid);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+  table.hist tr.current-row td { background: rgba(212,175,55,0.04); }
+  table.hist tr:hover td { background: rgba(255,255,255,0.02); }
+  table.hist tbody tr:last-child td { border-bottom: none; }
+
+  .cell-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .cell-count {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1;
+  }
+  .cell-rate {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+  }
+  .cell-bar {
+    width: 48px; height: 3px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .cell-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+  }
+  .clr-achieved { color: var(--green); }
+  .clr-behind   { color: var(--red); }
+  .clr-zero     { color: var(--text-dim); }
+  .bg-achieved  { background: var(--green); }
+  .bg-behind    { background: var(--red); }
+  .bg-neutral   { background: var(--gold); }
+
+  /* ── SUMMARY ROW (total) ── */
+  table.hist tfoot td {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    color: var(--text-mid);
+    background: var(--bg3);
+  }
+  table.hist tfoot td.td-period {
+    color: var(--gold);
+    text-align: left;
+    padding-left: 20px;
+    font-weight: 500;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1100px) {
+    .cards-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .header { padding: 16px 20px; }
+    .tabs { padding: 0 12px; }
+    .tab-panel { padding: 20px 16px; }
+    .cards-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: rgba(212,175,55,0.3); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="header">
+  <div class="header-left">
+    <div class="header-logo">AZ</div>
+    <div>
+      <div class="header-title">KPI ダッシュボード</div>
+      <div class="header-sub">求人作成件数 — Recruitment Analytics</div>
+    </div>
+  </div>
+  <div class="header-date" id="headerDate"></div>
+</header>
+
+<!-- ═══ TABS ═══ -->
+<nav class="tabs">
+  <button class="tab active" data-tab="weekly">週次ビュー</button>
+  <button class="tab" data-tab="monthly">月次ビュー</button>
+  <button class="tab" data-tab="weekly-hist">週次履歴</button>
+  <button class="tab" data-tab="monthly-hist">月次履歴</button>
+</nav>
+
+<!-- ═══ WEEKLY VIEW ═══ -->
+<section class="tab-panel active" id="tab-weekly">
+  <div class="period-nav">
+    <button class="period-btn" id="wkPrev">‹</button>
+    <button class="period-btn" id="wkNext">›</button>
+    <div class="period-info">
+      <div class="period-label" id="wkLabel">—</div>
+      <div class="period-sub" id="wkSub">—</div>
+    </div>
+    <span class="period-badge" id="wkBadge">—</span>
+  </div>
+  <div class="cards-grid" id="weeklyCards"></div>
+</section>
+
+<!-- ═══ MONTHLY VIEW ═══ -->
+<section class="tab-panel" id="tab-monthly">
+  <div class="period-nav">
+    <button class="period-btn" id="moPrev">‹</button>
+    <button class="period-btn" id="moNext">›</button>
+    <div class="period-info">
+      <div class="period-label" id="moLabel">—</div>
+      <div class="period-sub" id="moSub">—</div>
+    </div>
+    <span class="period-badge" id="moBadge">—</span>
+  </div>
+  <div class="cards-grid" id="monthlyCards"></div>
+</section>
+
+<!-- ═══ WEEKLY HISTORY ═══ -->
+<section class="tab-panel" id="tab-weekly-hist">
+  <div class="section-title">週次履歴 — Weekly History</div>
+  <div class="table-wrap">
+    <table class="hist" id="weekHistTable"></table>
+  </div>
+</section>
+
+<!-- ═══ MONTHLY HISTORY ═══ -->
+<section class="tab-panel" id="tab-monthly-hist">
+  <div class="section-title">月次履歴 — Monthly History</div>
+  <div class="table-wrap">
+    <table class="hist" id="monthHistTable"></table>
+  </div>
+</section>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════════════
+// DATA_BLOCK_START
+const WEEKLY_DATA = {
+  "2025-06-02": {
+    "森": 11
+  },
+  "2025-06-09": {
+    "森": 28
+  },
+  "2025-06-16": {
+    "森": 4
+  },
+  "2025-06-23": {
+    "森": 8
+  },
+  "2025-06-30": {
+    "森": 23
+  },
+  "2025-07-07": {
+    "森": 5
+  },
+  "2025-07-14": {
+    "森": 26
+  },
+  "2025-07-28": {
+    "森": 22
+  },
+  "2025-08-04": {
+    "森": 14
+  },
+  "2025-08-18": {
+    "森": 7
+  },
+  "2025-08-25": {
+    "森": 17
+  },
+  "2025-09-01": {
+    "森": 14
+  },
+  "2025-09-08": {
+    "森": 18
+  },
+  "2025-09-15": {
+    "森": 10
+  },
+  "2025-09-22": {
+    "森": 26
+  },
+  "2025-09-29": {
+    "森": 14
+  },
+  "2025-10-06": {
+    "森": 35
+  },
+  "2025-10-20": {
+    "森": 12
+  },
+  "2025-10-27": {
+    "森": 12
+  },
+  "2025-11-03": {
+    "森": 12
+  },
+  "2025-11-10": {
+    "森": 12
+  },
+  "2025-11-17": {
+    "森": 15
+  },
+  "2025-11-24": {
+    "森": 39
+  },
+  "2025-12-01": {
+    "森": 41
+  },
+  "2025-12-08": {
+    "森": 54
+  },
+  "2025-12-15": {
+    "森": 53
+  },
+  "2025-12-22": {
+    "森": 33
+  },
+  "2025-12-29": {
+    "森": 8
+  },
+  "2026-01-05": {
+    "森": 94,
+    "浅沼": 7,
+    "安木": 1
+  },
+  "2026-01-12": {
+    "浅沼": 30,
+    "森": 27
+  },
+  "2026-01-19": {
+    "浅沼": 29,
+    "森": 65,
+    "安木": 33
+  },
+  "2026-01-26": {
+    "森": 19,
+    "浅沼": 40,
+    "安木": 36
+  },
+  "2026-02-02": {
+    "浅沼": 44,
+    "森": 51,
+    "安木": 18
+  },
+  "2026-02-09": {
+    "浅沼": 10,
+    "森": 50
+  },
+  "2026-02-16": {
+    "安木": 27,
+    "森": 48,
+    "浅沼": 17
+  },
+  "2026-02-23": {
+    "森": 7,
+    "安木": 2,
+    "浅沼": 20
+  },
+  "2026-03-02": {
+    "森": 88,
+    "浅沼": 37,
+    "安木": 30,
+    "山本": 1
+  },
+  "2026-03-09": {
+    "安木": 1,
+    "森": 39,
+    "浅沼": 1
+  },
+  "2026-03-16": {
+    "安木": 33,
+    "森": 51,
+    "浅沼": 40
+  },
+  "2026-03-23": {
+    "安木": 27
+  }
+};
+
+const MONTHLY_DATA = {
+  "2025-06": {
+    "森": 53
+  },
+  "2025-07": {
+    "森": 65
+  },
+  "2025-08": {
+    "森": 47
+  },
+  "2025-09": {
+    "森": 78
+  },
+  "2025-10": {
+    "森": 63
+  },
+  "2025-11": {
+    "森": 78
+  },
+  "2025-12": {
+    "森": 189
+  },
+  "2026-01": {
+    "森": 205,
+    "浅沼": 106,
+    "安木": 70
+  },
+  "2026-02": {
+    "浅沼": 91,
+    "森": 156,
+    "安木": 47
+  },
+  "2026-03": {
+    "森": 178,
+    "浅沼": 78,
+    "安木": 91,
+    "山本": 1
+  }
+};
+
+const MEMBERS     = ["森", "安木", "浅沼", "山本"];
+const WEEK_TARGET = {"森": 50, "安木": 33, "浅沼": 33, "山本": 33};
+const MEM_COLORS  = {"森": "#D4AF37", "安木": "#7EB8D4", "浅沼": "#A07ED4", "山本": "#5ECAB0"};
+const TODAY       = "2026-03-23"; // AUTO-UPDATED
+// DATA_BLOCK_END
+
+// ═══════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════
+function fmt(d){ // Date → "YYYY/MM/DD"
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), dd=String(d.getDate()).padStart(2,'0');
+  return `${y}/${m}/${dd}`;
+}
+function fmtJP(d){
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+}
+function parseDate(s){ // "YYYY-MM-DD" → Date
+  const [y,m,d]=s.split('-').map(Number);
+  return new Date(y,m-1,d);
+}
+function addDays(d,n){ const r=new Date(d); r.setDate(r.getDate()+n); return r; }
+
+function mondaysInMonth(ym){ // "YYYY-MM" → count
+  const [y,m]=ym.split('-').map(Number);
+  let cnt=0;
+  const d=new Date(y,m-1,1);
+  while(d.getMonth()===m-1){ if(d.getDay()===1)cnt++; d.setDate(d.getDate()+1); }
+  return cnt;
+}
+function monthTarget(name, ym){
+  return WEEK_TARGET[name] * mondaysInMonth(ym);
+}
+
+function pct(actual, target){
+  if(!target) return 0;
+  return Math.round(actual/target*100);
+}
+function behind(actual, target){
+  if(actual>=target) return 0;
+  return Math.round((target-actual)/target*100);
+}
+
+const WEEKS  = Object.keys(WEEKLY_DATA).sort();
+const MONTHS = Object.keys(MONTHLY_DATA).sort();
+const TODAY_WEEK = (()=>{
+  const t=parseDate(TODAY);
+  const dow=t.getDay(); // 0=Sun,1=Mon,...
+  const diff=dow===0?-6:1-dow;
+  return addDays(t,diff).toISOString().slice(0,10).replace(/\//g,'-');
+})();
+
+// ═══════════════════════════════════════════════════════
+//  SVG RING
+// ═══════════════════════════════════════════════════════
+function svgRing(actual, target, color, size=130){
+  const r=48, sw=7, cx=size/2, cy=size/2;
+  const circ=2*Math.PI*r;
+  const prog=target>0?Math.min(1,actual/target):0;
+  const offset=circ*(1-prog);
+  const clr=actual>=target?"#3DC888":color;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="ring-svg">
+    <defs>
+      <linearGradient id="rg_${color.replace('#','')}" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${clr}" stop-opacity="0.9"/>
+        <stop offset="100%" stop-color="${clr}" stop-opacity="0.55"/>
+      </linearGradient>
+      <filter id="glow_${color.replace('#','')}">
+        <feGaussianBlur stdDeviation="3" result="blur"/>
+        <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+      </filter>
+    </defs>
+    <!-- bg ring -->
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="${sw}"/>
+    <!-- progress -->
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none"
+      stroke="url(#rg_${color.replace('#','')})"
+      stroke-width="${sw}"
+      stroke-linecap="round"
+      stroke-dasharray="${circ.toFixed(2)}"
+      stroke-dashoffset="${offset.toFixed(2)}"
+      transform="rotate(-90 ${cx} ${cy})"/>
+    <!-- count -->
+    <text x="${cx}" y="${cy-6}" text-anchor="middle" fill="#EAEAF0"
+      font-family="'Noto Sans JP',sans-serif" font-size="26" font-weight="300">${actual}</text>
+    <text x="${cx}" y="${cy+13}" text-anchor="middle" fill="rgba(255,255,255,0.3)"
+      font-family="sans-serif" font-size="11">/ ${target}</text>
+  </svg>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  CARD RENDERER
+// ═══════════════════════════════════════════════════════
+function buildCard(name, actual, target){
+  const color=MEM_COLORS[name]||"#D4AF37";
+  const a=actual||0;
+  const rate=pct(a,target);
+  const beh=behind(a,target);
+  const achieved=a>=target;
+
+  let statusHtml='';
+  if(target===0||a===0&&target===0){
+    statusHtml=`<span class="status-chip chip-nodata">データなし</span>`;
+  } else if(achieved){
+    statusHtml=`<span class="status-chip chip-achieved">✓ 達成 ${rate}%</span>`;
+  } else {
+    statusHtml=`<span class="status-chip chip-behind">▾ ビハインド ${beh}%</span>`;
+  }
+
+  const rateDisp = target>0 ? `<span class="stat-value ${achieved?'sv-green':'sv-red'}">${rate}<span class="stat-unit">%</span></span>` : `<span class="stat-value sv-dim">—</span>`;
+  const behDisp  = target>0&&!achieved ? `<span class="stat-value sv-red">${beh}<span class="stat-unit">%</span></span>` : `<span class="stat-value sv-green">0<span class="stat-unit">%</span></span>`;
+
+  return `<div class="member-card">
+    <div class="card-glow"></div>
+    <div class="member-name" style="color:${color}">${name}</div>
+    <div class="ring-wrap">${svgRing(a,target,color)}</div>
+    <div class="stats-row">
+      <div class="stat-item">
+        <div class="stat-label">目標</div>
+        <span class="stat-value sv-gold">${target}<span class="stat-unit">件</span></span>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">達成率</div>
+        ${rateDisp}
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">ビハインド</div>
+        ${behDisp}
+      </div>
+    </div>
+    <div class="card-status">${statusHtml}</div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  WEEKLY VIEW
+// ═══════════════════════════════════════════════════════
+let wkIdx = WEEKS.includes(TODAY_WEEK)
+  ? WEEKS.indexOf(TODAY_WEEK)
+  : WEEKS.length-1;
+
+function renderWeekly(){
+  const wk=WEEKS[wkIdx];
+  const data=WEEKLY_DATA[wk]||{};
+  const start=parseDate(wk);
+  const end=addDays(start,6);
+
+  document.getElementById('wkLabel').textContent=
+    `${fmtJP(start)} 〜 ${fmtJP(end)}`;
+  document.getElementById('wkSub').textContent=
+    `週次目標: 森 50件 ／ その他 33件`;
+
+  const badge=document.getElementById('wkBadge');
+  if(wk===TODAY_WEEK){ badge.className='period-badge current'; badge.textContent='今週'; }
+  else if(wk===WEEKS[WEEKS.length-1]&&wk!==TODAY_WEEK){ badge.className='period-badge'; badge.textContent='最新データ'; }
+  else { badge.className='period-badge'; badge.textContent='過去'; }
+
+  document.getElementById('wkPrev').disabled=wkIdx<=0;
+  document.getElementById('wkNext').disabled=wkIdx>=WEEKS.length-1;
+
+  document.getElementById('weeklyCards').innerHTML=
+    MEMBERS.map(n=>buildCard(n, data[n]||0, WEEK_TARGET[n])).join('');
+}
+
+document.getElementById('wkPrev').onclick=()=>{ if(wkIdx>0){wkIdx--;renderWeekly();} };
+document.getElementById('wkNext').onclick=()=>{ if(wkIdx<WEEKS.length-1){wkIdx++;renderWeekly();} };
+
+// ═══════════════════════════════════════════════════════
+//  MONTHLY VIEW
+// ═══════════════════════════════════════════════════════
+const TODAY_MONTH=TODAY.slice(0,7);
+let moIdx=MONTHS.includes(TODAY_MONTH)
+  ? MONTHS.indexOf(TODAY_MONTH)
+  : MONTHS.length-1;
+
+function renderMonthly(){
+  const mo=MONTHS[moIdx];
+  const data=MONTHLY_DATA[mo]||{};
+  const [y,m]=mo.split('-').map(Number);
+  const mondays=mondaysInMonth(mo);
+  const isCurrent=mo===TODAY_MONTH;
+
+  document.getElementById('moLabel').textContent=`${y}年${m}月`;
+  document.getElementById('moSub').textContent=
+    `${mondays}週分 ／ 月間目標: 森 ${WEEK_TARGET['森']*mondays}件 ／ その他 ${WEEK_TARGET['安木']*mondays}件`;
+
+  const badge=document.getElementById('moBadge');
+  if(isCurrent){ badge.className='period-badge current'; badge.textContent='今月'; }
+  else { badge.className='period-badge'; badge.textContent='過去'; }
+
+  document.getElementById('moPrev').disabled=moIdx<=0;
+  document.getElementById('moNext').disabled=moIdx>=MONTHS.length-1;
+
+  document.getElementById('monthlyCards').innerHTML=
+    MEMBERS.map(n=>buildCard(n, data[n]||0, monthTarget(n,mo))).join('');
+}
+
+document.getElementById('moPrev').onclick=()=>{ if(moIdx>0){moIdx--;renderMonthly();} };
+document.getElementById('moNext').onclick=()=>{ if(moIdx<MONTHS.length-1){moIdx++;renderMonthly();} };
+
+// ═══════════════════════════════════════════════════════
+//  HISTORY TABLE CELL
+// ═══════════════════════════════════════════════════════
+function histCell(actual, target){
+  if(target===0) return `<td class="clr-zero">—</td>`;
+  const a=actual||0;
+  const rate=pct(a,target);
+  const achieved=a>=target;
+  const barW=Math.min(100,rate);
+  const barCls=achieved?'bg-achieved':a>0?'bg-behind':'';
+  const rateCls=achieved?'clr-achieved':a>0?'clr-behind':'clr-zero';
+  return `<td>
+    <div class="cell-inner">
+      <span class="cell-count ${a>0?rateCls:'clr-zero'}">${a}<span style="font-size:10px;color:var(--text-dim)">件</span></span>
+      <span class="cell-rate ${rateCls}">${a>0?rate+'%':'—'}</span>
+      <div class="cell-bar"><div class="cell-bar-fill ${barCls}" style="width:${barW}%"></div></div>
+    </div>
+  </td>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  WEEKLY HISTORY TABLE
+// ═══════════════════════════════════════════════════════
+function buildWeekHistTable(){
+  const thead=`<thead><tr>
+    <th class="th-period">期間</th>
+    ${MEMBERS.map(n=>`<th style="color:${MEM_COLORS[n]}">${n}<br><span style="color:var(--text-dim);font-size:9px">目標 ${WEEK_TARGET[n]}件</span></th>`).join('')}
+    <th>合計</th>
+  </tr></thead>`;
+
+  // totals
+  const totals={};
+  MEMBERS.forEach(n=>{ totals[n]=0; });
+  let totalAll=0;
+
+  const rows=WEEKS.slice().reverse().map(wk=>{
+    const data=WEEKLY_DATA[wk]||{};
+    const start=parseDate(wk);
+    const end=addDays(start,6);
+    const isCur=wk===TODAY_WEEK;
+    const label=`${start.getMonth()+1}/${start.getDate()} 〜 ${end.getMonth()+1}/${end.getDate()}`;
+    const yr=start.getFullYear();
+    const total=MEMBERS.reduce((s,n)=>s+(data[n]||0),0);
+    MEMBERS.forEach(n=>{ totals[n]+=(data[n]||0); });
+    totalAll+=total;
+    return `<tr class="${isCur?'current-row':''}">
+      <td class="td-period">${yr}年 ${label}${isCur?' <span style="color:var(--gold);font-size:9px">◀ 今週</span>':''}</td>
+      ${MEMBERS.map(n=>histCell(data[n]||0, WEEK_TARGET[n])).join('')}
+      <td class="cell-count" style="color:var(--text-mid)">${total}</td>
+    </tr>`;
+  });
+
+  const tfoot=`<tfoot><tr>
+    <td class="td-period">合計</td>
+    ${MEMBERS.map(n=>`<td style="color:${MEM_COLORS[n]};font-size:14px;font-weight:500">${totals[n]}件</td>`).join('')}
+    <td style="color:var(--text-mid);font-size:14px">${totalAll}件</td>
+  </tr></tfoot>`;
+
+  document.getElementById('weekHistTable').innerHTML=thead+`<tbody>${rows.join('')}</tbody>`+tfoot;
+}
+
+// ═══════════════════════════════════════════════════════
+//  MONTHLY HISTORY TABLE
+// ═══════════════════════════════════════════════════════
+function buildMonthHistTable(){
+  const thead=`<thead><tr>
+    <th class="th-period">月</th>
+    ${MEMBERS.map(n=>`<th style="color:${MEM_COLORS[n]}">${n}</th>`).join('')}
+    <th>合計</th>
+  </tr></thead>`;
+
+  const totals={};
+  MEMBERS.forEach(n=>{ totals[n]=0; });
+  let totalAll=0;
+
+  const rows=MONTHS.slice().reverse().map(mo=>{
+    const data=MONTHLY_DATA[mo]||{};
+    const [y,m]=mo.split('-').map(Number);
+    const isCur=mo===TODAY_MONTH;
+    const total=MEMBERS.reduce((s,n)=>s+(data[n]||0),0);
+    MEMBERS.forEach(n=>{ totals[n]+=(data[n]||0); });
+    totalAll+=total;
+    return `<tr class="${isCur?'current-row':''}">
+      <td class="td-period">${y}年${m}月${isCur?' <span style="color:var(--gold);font-size:9px">◀ 今月</span>':''}</td>
+      ${MEMBERS.map(n=>histCell(data[n]||0, monthTarget(n,mo))).join('')}
+      <td class="cell-count" style="color:var(--text-mid)">${total}</td>
+    </tr>`;
+  });
+
+  const tfoot=`<tfoot><tr>
+    <td class="td-period">累計</td>
+    ${MEMBERS.map(n=>`<td style="color:${MEM_COLORS[n]};font-size:14px;font-weight:500">${totals[n]}件</td>`).join('')}
+    <td style="color:var(--text-mid);font-size:14px">${totalAll}件</td>
+  </tr></tfoot>`;
+
+  document.getElementById('monthHistTable').innerHTML=thead+`<tbody>${rows.join('')}</tbody>`+tfoot;
+}
+
+// ═══════════════════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════════════════
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ═══════════════════════════════════════════════════════
+//  HEADER DATE
+// ═══════════════════════════════════════════════════════
+const td=parseDate(TODAY);
+document.getElementById('headerDate').textContent=fmtJP(td)+' 時点';
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+renderWeekly();
+renderMonthly();
+buildWeekHistTable();
+buildMonthHistTable();
+</script>
+</body>
+</html>
